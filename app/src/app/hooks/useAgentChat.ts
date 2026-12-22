@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { getAgentKeyHeaders } from '@/lib/apiKey';
 import { notifyDataChanged } from '@/lib/dataEvents';
 import { getViewContext } from '@/app/lib/viewContext';
+import { localDateString } from '@/lib/agent/today';
 import { toolLabel } from '@/lib/agent/toolLabels';
 import type { UIAffordance } from '@/lib/agent/ui';
 import type { PendingTransaction } from '@/types';
@@ -146,6 +147,7 @@ export function useAgentChat() {
             conversationId: convId.current,
             message: text,
             viewContext: getViewContext(),
+            today: localDateString(),
             ...(attachment ? { attachment } : {}),
             ...(images && images.length > 0 ? { images } : {}),
           }),
@@ -219,6 +221,7 @@ export function useAgentChat() {
           headers: { 'Content-Type': 'application/json', ...getAgentKeyHeaders() },
           body: JSON.stringify({
             conversationId: convId.current,
+            today: localDateString(),
             action: { token, decision, value, ...(scope ? { scope } : {}) },
           }),
         });

@@ -106,6 +106,19 @@ TDD: write the failing test, watch it fail, then implement. Unit tests live in
 `x-anthropic-api-key` header, stored in `localStorage`) or `ANTHROPIC_API_KEY` in
 `.env.local`; the UI key wins when both are set.
 
+## Assistant
+
+Chat agent in `src/lib/agent/` (loop, providers, tools) served by `api/agent/chat`.
+
+- Every finished tool step is saved with its results (`tool_turn` → `appendMessages`), so
+  follow-ups still have the data. A call must never be stored without its result: the API
+  rejects that history on every later turn.
+- "Today" is the browser's date (`resolveToday`), passed to tools as `ctx.today`. Don't read
+  the clock in a tool.
+- Tool output must not mislead: total every match, say what was cut off, reject unknown
+  names or dates with the valid choices, and never print a missing value as zero.
+- Spending totals count `accountClass === 'spending'` only, matching Home.
+
 ## Environment
 
 `.env.local` (see `.env.example`): `ANTHROPIC_API_KEY`, `DATABASE_URL`
@@ -122,7 +135,7 @@ entered in the UI, and the dev auth gate is off when `AUTH_PASSWORD` is unset.
    `agent_memory`.
 2. `cd app && npm run dev` → http://localhost:3000.
 3. Open **Settings** (top-right) and paste your Anthropic API key. Optionally set the
-   provider/model there too; it defaults to `claude-sonnet-5`. The key is stored in this
+   provider/model there too; it defaults to `claude-opus-5-6`. The key is stored in this
    browser's localStorage and sent per-request as the `x-agent-api-key` header.
 4. Click the assistant launcher (bottom-right) and ask a question. PDF attach and
    classification use the same key.

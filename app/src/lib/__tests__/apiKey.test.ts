@@ -16,7 +16,7 @@ describe('getAgentKeyHeaders', () => {
     const h = getAgentKeyHeaders();
     expect(h['x-agent-api-key']).toBe('sk-test');
     expect(h['x-agent-provider']).toBe('anthropic');
-    expect(h['x-agent-model']).toBe('claude-sonnet-5');
+    expect(h['x-agent-model']).toBe('claude-opus-5-6');
   });
 
   it('omits x-agent-api-key when no key is stored', () => {
@@ -31,7 +31,7 @@ describe('getAgentKeyHeaders', () => {
     const h = getAgentKeyHeaders();
     expect(h['x-agent-api-key']).toBeUndefined();
     expect(h['x-agent-provider']).toBe('anthropic');
-    expect(h['x-agent-model']).toBe('claude-sonnet-5');
+    expect(h['x-agent-model']).toBe('claude-opus-5-6');
   });
 
   it('uses gpt-5.6 default model and includes base URL for non-anthropic providers', () => {

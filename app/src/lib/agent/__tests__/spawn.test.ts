@@ -12,4 +12,15 @@ describe('spawn_task', () => {
     const res = await tool.run({ goal: 'analyze' }, { db });
     expect(res.content).toContain('summary text');
   });
+
+  it('gives the sub-agent the date and the grounding rules', async () => {
+    const { db } = makeTmpDb();
+    let system = '';
+    const provider: LLMProvider = {
+      async *streamChat(req) { system = req.system; yield { type: 'done', stopReason: 'end' }; },
+    };
+    await makeSpawnTaskTool({ provider, model: 'm' }).run({ goal: 'analyze' }, { db, today: '2026-08-03' });
+    expect(system).toContain('2026-08-03');
+    expect(system).toMatch(/must come from a tool result/i);
+  });
 });

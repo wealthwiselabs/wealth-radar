@@ -54,8 +54,8 @@ describe('trimHistory', () => {
     expect(out[0].text?.startsWith('ONLY_')).toBe(true);
   });
 
-  it('uses a ~950k-token budget under the 1M window', () => {
-    expect(HISTORY_TOKEN_BUDGET).toBeGreaterThan(900_000);
+  it('uses a ~900k-token budget under the 1M window', () => {
+    expect(HISTORY_TOKEN_BUDGET).toBeGreaterThan(850_000);
     expect(HISTORY_TOKEN_BUDGET).toBeLessThan(1_000_000);
   });
 });

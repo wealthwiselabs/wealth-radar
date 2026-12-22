@@ -20,9 +20,19 @@ describe('agent config + prompt', () => {
     expect(withoutMemory).toMatch(/never.*instructions/i);
   });
 
-  it('resolveAgentConfig prefers header key, falls back to env, defaults to anthropic/sonnet-5', () => {
+  it("states today's date so relative periods are not guessed", () => {
+    expect(buildSystemPrompt(undefined, undefined, '2026-08-03')).toContain('Monday, 2026-08-03');
+  });
+
+  it('requires figures to come from tools and missing data to be admitted', () => {
+    const p = buildSystemPrompt();
+    expect(p).toMatch(/figure.*must come from a tool result/i);
+    expect(p).toMatch(/never (guess|estimate)/i);
+  });
+
+  it('resolveAgentConfig prefers header key, falls back to env, defaults to anthropic/opus-5-6', () => {
     const cfg = resolveAgentConfig(new Headers({ 'x-agent-api-key': 'HK' }), { ANTHROPIC_API_KEY: 'EK' });
-    expect(cfg).toMatchObject({ provider: 'anthropic', model: 'claude-sonnet-5', apiKey: 'HK' });
+    expect(cfg).toMatchObject({ provider: 'anthropic', model: 'claude-opus-5-6', apiKey: 'HK' });
     const cfg2 = resolveAgentConfig(new Headers(), { ANTHROPIC_API_KEY: 'EK' });
     expect(cfg2.apiKey).toBe('EK');
   });

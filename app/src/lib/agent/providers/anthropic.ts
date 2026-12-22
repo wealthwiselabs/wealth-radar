@@ -35,6 +35,10 @@ export function toAnthropicMessages(messages: AgentMessage[]) {
       }
       continue;
     }
+    if (m.role === 'assistant' && m.rawBlocks?.length) {
+      out.push({ role: 'assistant', content: m.rawBlocks });
+      continue;
+    }
     if (m.role === 'assistant' && m.toolCalls?.length) {
       const blocks: unknown[] = [];
       if (m.text) blocks.push({ type: 'text', text: m.text });
@@ -71,6 +75,25 @@ function toAnthropicTools(tools: ToolSpec[]) {
 // Tool-type string bound to what the installed SDK supports (WebSearchTool20250305).
 const WEB_SEARCH_TOOL = { type: 'web_search_20250305' as const, name: 'web_search' as const, max_uses: 5 };
 
+/**
+ * Our own copy of a block at its start. The SDK mutates `content_block` in place
+ * as deltas arrive and may already have done so by the time we read the event, so
+ * the streamed fields are reset rather than copied; otherwise deltas count twice.
+ */
+function openBlock(block: any): any {
+  if (block.type === 'text') return { type: 'text', text: '' };
+  if (block.type === 'thinking') return { type: 'thinking', thinking: '', signature: '' };
+  return { ...block };
+}
+
+/** Fold a streamed delta into its block, rebuilding the block as the API holds it. */
+function applyDelta(block: any, delta: any): void {
+  if (delta?.type === 'text_delta') block.text = (block.text ?? '') + delta.text;
+  else if (delta?.type === 'thinking_delta') block.thinking = (block.thinking ?? '') + delta.thinking;
+  else if (delta?.type === 'signature_delta') block.signature = delta.signature;
+  else if (delta?.type === 'citations_delta') block.citations = [...(block.citations ?? []), delta.citation];
+}
+
 export function createAnthropicProvider(opts: { apiKey: string; client?: AnthropicLike; }): LLMProvider {
   const client: AnthropicLike = opts.client ?? (new Anthropic({ apiKey: opts.apiKey }) as unknown as AnthropicLike);
   return {
@@ -79,11 +102,11 @@ export function createAnthropicProvider(opts: { apiKey: string; client?: Anthrop
         model: req.model,
         // Thinking tokens count toward max_tokens, so keep this roomy or the
         // reasoning eats the answer's budget.
-        max_tokens: 16000,
+        max_tokens: 64000,
         // Adaptive thinking on the 5-series (the model decides when/how deeply to
         // think; effort 'high' sets the depth). `display: 'summarized'` is REQUIRED
         // to actually STREAM the reasoning: display defaults to 'omitted' on
-        // Sonnet/Opus 5, and with 'omitted' the API emits NO thinking_delta events
+        // the 5-series, and with 'omitted' the API emits NO thinking_delta events
         // (empty thinking blocks) — which is why the panel only showed typing dots.
         thinking: { type: 'adaptive', display: 'summarized' },
         output_config: { effort: 'high' },
@@ -93,41 +116,43 @@ export function createAnthropicProvider(opts: { apiKey: string; client?: Anthrop
         messages: toAnthropicMessages(req.messages),
       });
 
-      // Accumulate tool_use input JSON per block index.
-      const toolBlocks = new Map<number, { id: string; name: string; json: string }>();
+      // Every content block by index, rebuilt from its deltas so the turn can be
+      // sent back whole; `json` accumulates a tool call's streamed input.
+      const blocks = new Map<number, { block: any; json: string }>();
 
       for await (const e of stream) {
         if (req.signal?.aborted) return;
         switch (e.type) {
           case 'content_block_start':
-            if (e.content_block?.type === 'tool_use') {
-              toolBlocks.set(e.index, { id: e.content_block.id, name: e.content_block.name, json: '' });
-            }
-            // Server-side tools (web_search) run on Anthropic's side. Their blocks
-            // (`server_tool_use` / `web_search_tool_result`) are consumed internally
-            // and deliberately NOT tracked in toolBlocks, so they never surface as a
-            // `tool_call` for the agent loop to execute as a client tool. The
-            // assistant `text` blocks around them keep flowing normally.
+            if (e.content_block) blocks.set(e.index, { block: openBlock(e.content_block), json: '' });
             break;
-          case 'content_block_delta':
+          case 'content_block_delta': {
+            const b = blocks.get(e.index);
+            if (b) applyDelta(b.block, e.delta);
             if (e.delta?.type === 'text_delta') yield { type: 'text', delta: e.delta.text };
             else if (e.delta?.type === 'thinking_delta') yield { type: 'thinking', delta: e.delta.thinking };
-            else if (e.delta?.type === 'input_json_delta') {
-              const b = toolBlocks.get(e.index);
-              if (b) b.json += e.delta.partial_json;
-            }
+            else if (e.delta?.type === 'input_json_delta' && b) b.json += e.delta.partial_json;
             break;
+          }
           case 'content_block_stop': {
-            const b = toolBlocks.get(e.index);
-            if (b) {
-              yield { type: 'tool_call', id: b.id, name: b.name, input: b.json ? JSON.parse(b.json) : {} };
-              toolBlocks.delete(e.index);
+            const b = blocks.get(e.index);
+            if (b?.json) b.block.input = JSON.parse(b.json);
+            // Only client tools surface as a `tool_call`. Server-side ones
+            // (web_search: `server_tool_use` / `web_search_tool_result`) already ran
+            // on Anthropic's side; the loop must not try to execute them.
+            if (b?.block.type === 'tool_use') {
+              yield { type: 'tool_call', id: b.block.id, name: b.block.name, input: b.block.input ?? {} };
             }
             break;
           }
           case 'message_delta': {
             const reason = e.delta?.stop_reason;
-            const stopReason = reason === 'tool_use' ? 'tool_use' : reason === 'max_tokens' ? 'length' : reason === 'refusal' ? 'refusal' : 'end';
+            const stopReason = reason === 'tool_use' ? 'tool_use' : reason === 'pause_turn' ? 'pause' : reason === 'max_tokens' ? 'length' : reason === 'refusal' ? 'refusal' : 'end';
+            if ((stopReason === 'tool_use' || stopReason === 'pause') && blocks.size > 0) {
+              // The API rejects empty text blocks on the way back in.
+              const turn = [...blocks.values()].map((b) => b.block).filter((b) => b.type !== 'text' || b.text);
+              yield { type: 'assistant_blocks', blocks: turn };
+            }
             yield { type: 'done', stopReason };
             break;
           }

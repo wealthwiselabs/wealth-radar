@@ -19,6 +19,8 @@ export interface ToolContext {
    * conversation-scoped state (e.g. a staged statement import). Optional for
    * backward compatibility with callers/tests that don't need it. */
   conversationId?: string;
+  /** The user's current date (YYYY-MM-DD); tools fall back to the server's. */
+  today?: string;
   /** Optional side-channel for a slow tool (e.g. deep_research) to report
    * progress while it runs; the route streams these as SSE `progress` frames so
    * the UI can show "Researching… (N sources)". Undefined for tests/callers that

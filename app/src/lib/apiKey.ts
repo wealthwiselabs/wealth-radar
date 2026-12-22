@@ -1,3 +1,5 @@
+import { DEFAULT_AGENT_MODEL } from '@/lib/agent/defaultModel';
+
 // Browser-only helpers for storing the user's Anthropic API key in localStorage.
 // The key is sent per-request as the `x-anthropic-api-key` header to /api/classify,
 // so users can run the app without editing .env.local.
@@ -28,7 +30,7 @@ export function getAgentKeyHeaders(): Record<string, string> {
   const provider = window.localStorage.getItem('wealthwise:agent-provider') || 'anthropic';
   const model =
     window.localStorage.getItem('wealthwise:agent-model') ||
-    (provider === 'anthropic' ? 'claude-sonnet-5' : 'gpt-5.6');
+    DEFAULT_AGENT_MODEL[provider === 'anthropic' ? 'anthropic' : 'openai'];
   const headers: Record<string, string> = {
     'x-agent-provider': provider,
     'x-agent-model': model,

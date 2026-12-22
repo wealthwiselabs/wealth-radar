@@ -1,5 +1,6 @@
 import { runAgent } from '../loop';
 import { readTools } from './read';
+import { groundingRules } from '../systemPrompt';
 import { loadKnowledgeTool } from './knowledge';
 import type { Tool, ToolContext } from './types';
 import type { LLMProvider } from '../providers/types';
@@ -23,7 +24,7 @@ export function makeSpawnTaskTool(env: { provider: LLMProvider; model: string })
       for await (const e of runAgent({
         provider: env.provider,
         model: env.model,
-        system: `Focused analysis sub-agent. Goal: ${input.goal}. Read-only. Return a concise summary.`,
+        system: `Focused analysis sub-agent. Goal: ${input.goal}. Read-only. Return a concise summary.\n${groundingRules(ctx.today)}`,
         messages: [{ role: 'user', text: input.goal }],
         tools: [...readTools, loadKnowledgeTool],
         ctx,

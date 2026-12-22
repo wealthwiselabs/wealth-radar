@@ -83,4 +83,14 @@ describe('deep_research tool', () => {
     expect(res.content).toContain('Sources:');
     expect(res.content).toContain('Verification:');
   });
+
+  it('tells every pass the date, and the researchers not to invent figures', async () => {
+    const { provider, systems } = makeFakeProvider();
+    await makeDeepResearchTool({ provider, model: 'x' })
+      .run({ question: 'What are current savings rates?' }, { db: {}, today: '2026-08-03' } as any);
+    expect(systems.every((s) => s.includes('2026-08-03'))).toBe(true);
+    for (const s of systems.filter((x) => x.includes('investigating one facet'))) {
+      expect(s).toMatch(/must come from a tool result/i);
+    }
+  });
 });

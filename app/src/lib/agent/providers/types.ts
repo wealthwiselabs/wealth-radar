@@ -6,6 +6,14 @@ export interface AgentMessage {
   text?: string;
   /** Assistant tool calls it wants executed. */
   toolCalls?: { id: string; name: string; input: unknown }[];
+  /**
+   * The provider's own content blocks for an assistant turn, replayed verbatim
+   * in place of `text`/`toolCalls` while a tool loop is in progress. Carries the
+   * signed thinking blocks Claude needs to continue its own reasoning. In-memory
+   * only: thinking blocks are bound to an unchanged system prompt and tool list,
+   * and the system prompt changes between user turns.
+   */
+  rawBlocks?: unknown[];
   /** For role:'tool' — result of a prior call. */
   toolResult?: { id: string; content: string; isError?: boolean };
   /**
@@ -25,7 +33,10 @@ export type LLMEvent =
   | { type: 'text'; delta: string }
   | { type: 'thinking'; delta: string }
   | { type: 'tool_call'; id: string; name: string; input: unknown }
-  | { type: 'done'; stopReason: 'end' | 'tool_use' | 'length' | 'refusal' };
+  /** Raw blocks of a turn that will be continued; precedes its `done`. */
+  | { type: 'assistant_blocks'; blocks: unknown[] }
+  /** `pause`: a server-side tool turn to resume by sending it back as-is. */
+  | { type: 'done'; stopReason: 'end' | 'tool_use' | 'pause' | 'length' | 'refusal' };
 
 export interface LLMRequest {
   system: string;

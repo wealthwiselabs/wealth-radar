@@ -25,13 +25,22 @@ export async function appendMessage(
   content: unknown,
   db: Db = getDb(),
 ): Promise<void> {
-  await db.insert(agentMessages).values({
-    id: randomUUID(),
-    conversationId,
-    role,
-    content: JSON.stringify(content),
-    createdAt: new Date().toISOString(),
-  });
+  await appendMessages(conversationId, [{ role, content }], db);
+}
+
+/**
+ * Append several messages in one statement, so a tool call can never be stored
+ * without its result (the API rejects such a history on every later turn).
+ */
+export async function appendMessages(
+  conversationId: string,
+  messages: { role: string; content: unknown }[],
+  db: Db = getDb(),
+): Promise<void> {
+  const createdAt = new Date().toISOString();
+  await db.insert(agentMessages).values(messages.map((m) => ({
+    id: randomUUID(), conversationId, role: m.role, content: JSON.stringify(m.content), createdAt,
+  })));
 }
 
 export async function getMessages(conversationId: string, db: Db = getDb()): Promise<StoredMessage[]> {
@@ -39,8 +48,27 @@ export async function getMessages(conversationId: string, db: Db = getDb()): Pro
     .select()
     .from(agentMessages)
     .where(eq(agentMessages.conversationId, conversationId))
-    .orderBy(asc(agentMessages.createdAt));
+    // Messages saved together share a timestamp; rowid keeps their order.
+    .orderBy(asc(agentMessages.createdAt), asc(sql`rowid`));
   return rows.map((r) => ({ id: r.id, role: r.role, content: JSON.parse(r.content), createdAt: r.createdAt }));
+}
+
+export type TranscriptMessage = { role: 'user' | 'assistant'; text: string };
+
+/**
+ * The conversation as the user reads it. Tool rows and text-less tool calls are
+ * dropped, and the prose around tool steps is joined into the one reply it was.
+ */
+export function toTranscript(stored: Pick<StoredMessage, 'role' | 'content'>[]): TranscriptMessage[] {
+  const out: TranscriptMessage[] = [];
+  for (const m of stored) {
+    const text = m.content?.text;
+    if ((m.role !== 'user' && m.role !== 'assistant') || typeof text !== 'string' || !text.trim()) continue;
+    const prev = out[out.length - 1];
+    if (m.role === 'assistant' && prev?.role === 'assistant') prev.text += `\n\n${text}`;
+    else out.push({ role: m.role, text });
+  }
+  return out;
 }
 
 export type ConversationSummary = { id: string; title: string; modifiedAt: string; messageCount: number };
@@ -77,8 +105,8 @@ export async function listConversations(db: Db = getDb()): Promise<ConversationS
     const rawTitle = messageText(firstUserMessage.content).trim();
     const title = rawTitle.length > 0 ? rawTitle.slice(0, 60) : 'New chat';
 
-    const messageCount = messages.filter(
-      (m) => (m.role === 'user' || m.role === 'assistant') && messageText(m.content).trim().length > 0,
+    const messageCount = toTranscript(
+      messages.map((m) => ({ role: m.role, content: { text: messageText(m.content) } })),
     ).length;
 
     summaries.push({ id: conv.id, title, modifiedAt: conv.modifiedAt, messageCount });

@@ -11,7 +11,8 @@ import { saveMemoryTool } from '@/lib/agent/tools/memory';
 import { webTools } from '@/lib/agent/tools/web';
 import type { Tool, ToolContext } from '@/lib/agent/tools/types';
 import { buildSystemPrompt, resolveAgentConfig, type AgentConfig } from '@/lib/agent/systemPrompt';
-import { createConversation, appendMessage, getMessages } from '@/lib/agent/conversations';
+import { resolveToday } from '@/lib/agent/today';
+import { createConversation, appendMessage, appendMessages, getMessages } from '@/lib/agent/conversations';
 import { getAllMemory, formatMemoryForPrompt } from '@/lib/agent/memory';
 import { readTaxonomy } from '@/lib/storage';
 import { trimHistory } from '@/lib/agent/history';
@@ -96,9 +97,23 @@ const pending: Map<string, PendingProposal> =
 const grants: Map<string, Set<string>> =
   ((globalThis as any).__agentGrants ??= new Map<string, Set<string>>());
 
+// Saved results are resent with every later message, so an unusually long one is
+// clipped, and says so, rather than being carried whole for the rest of the chat.
+const MAX_SAVED_RESULT_CHARS = 30_000;
+
+function toStored(m: AgentMessage): { role: string; content: unknown } {
+  if (!m.toolResult) return { role: m.role, content: { text: m.text, toolCalls: m.toolCalls } };
+  const { content } = m.toolResult;
+  const saved = content.length > MAX_SAVED_RESULT_CHARS
+    ? `${content.slice(0, MAX_SAVED_RESULT_CHARS)}\n[Saved copy cut off here. Call the tool again for the rest.]`
+    : content;
+  return { role: m.role, content: { toolResult: { ...m.toolResult, content: saved } } };
+}
+
 /**
  * Drive one agent loop, streaming its events to the SSE controller while
- * persisting the assistant's turn. On a `proposal` (a gated tool the loop
+ * persisting the assistant's turn, including each finished tool step, so that a
+ * follow-up question still has the data behind the earlier answer. On a `proposal` (a gated tool the loop
  * refused to run), persist the assistant's tool-call turn, register the pending
  * proposal, stream it, and stop — the loop has already returned without
  * mutating anything.
@@ -114,6 +129,12 @@ async function pumpLoop(
   try {
     for await (const e of loop) {
       if (e.type === 'text') assistantText += e.delta;
+      if (e.type === 'tool_turn') {
+        // Carries the prose streamed so far, so start the next message afresh.
+        await appendMessages(conversationId, e.messages.map(toStored), db);
+        assistantText = '';
+        continue;
+      }
       if (e.type === 'proposal') {
         // Persist ONE assistant turn combining any prose that preceded the tool
         // call with the tool call itself — matching the loop's own message shape.
@@ -195,6 +216,7 @@ function newLoop(
   taxonomyText: string,
   note: string,
   conversationId: string,
+  today: string,
   grantedTools?: Set<string>,
   onProgress?: ToolContext['onProgress'],
 ) {
@@ -202,7 +224,7 @@ function newLoop(
   return runAgent({
     provider,
     model: cfg.model,
-    system: withContextNote(buildSystemPrompt(memoryText, taxonomyText), note),
+    system: withContextNote(buildSystemPrompt(memoryText, taxonomyText, today), note),
     messages: history,
     tools: [
       ...allTools,
@@ -212,7 +234,7 @@ function newLoop(
     // conversationId lets conversation-scoped tools (e.g. import_statement) read
     // the staged statement for THIS conversation; onProgress lets a slow tool
     // (deep_research) stream "Researching… (N sources)" updates to the client.
-    ctx: { db, conversationId, onProgress },
+    ctx: { db, conversationId, today, onProgress },
     // Tools the user approved with "don't ask again" run directly this turn.
     grantedTools,
     signal,
@@ -234,6 +256,8 @@ export async function POST(req: NextRequest) {
   // Absent on the action-resume path (respond() sends no viewContext), in which
   // case this is '' and the system prompt is left unchanged.
   const viewNote = formatViewContext(body.viewContext ?? null);
+
+  const today = resolveToday(body.today);
 
   const sseHeaders = {
     'Content-Type': 'text/event-stream',
@@ -279,7 +303,7 @@ export async function POST(req: NextRequest) {
         try {
           // conversationId so a conversation-scoped tool (import_statement) can
           // read the statement staged for this conversation on the approve path.
-          const res = await tool.run(input, { db, conversationId });
+          const res = await tool.run(input, { db, conversationId, today });
           await appendMessage(
             conversationId,
             'tool',
@@ -327,7 +351,7 @@ export async function POST(req: NextRequest) {
           try { controller.enqueue(encoder.encode(sseEncode({ type: 'ping' }))); } catch { /* closed */ }
         }, 15000);
         try {
-          await pumpLoop(newLoop(trimHistory(history), cfg, db, req.signal, memoryText, taxonomyText, viewNote, conversationId, grants.get(conversationId), makeProgressEmitter(controller, encoder)), controller, encoder, conversationId, db);
+          await pumpLoop(newLoop(trimHistory(history), cfg, db, req.signal, memoryText, taxonomyText, viewNote, conversationId, today, grants.get(conversationId), makeProgressEmitter(controller, encoder)), controller, encoder, conversationId, db);
         } finally {
           clearInterval(heartbeat);
           controller.close();
@@ -402,7 +426,7 @@ export async function POST(req: NextRequest) {
         try { controller.enqueue(encoder.encode(sseEncode({ type: 'ping' }))); } catch { /* closed */ }
       }, 15000);
       try {
-        await pumpLoop(newLoop(trimHistory(history), cfg, db, req.signal, memoryText, taxonomyText, note, conversationId, grants.get(conversationId), makeProgressEmitter(controller, encoder)), controller, encoder, conversationId, db);
+        await pumpLoop(newLoop(trimHistory(history), cfg, db, req.signal, memoryText, taxonomyText, note, conversationId, today, grants.get(conversationId), makeProgressEmitter(controller, encoder)), controller, encoder, conversationId, db);
       } finally {
         clearInterval(heartbeat);
         controller.close();

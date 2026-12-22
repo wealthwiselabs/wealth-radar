@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { makeTmpDb } from '@/test/tmpDb';
 import { addTransactions, readTransactions } from '@/lib/storage';
-import { searchTransactionsTool, querySpendingTool, readTools } from '@/lib/agent/tools/read';
+import { searchTransactionsTool, readTools } from '@/lib/agent/tools/read';
+import { querySpendingTool } from '@/lib/agent/tools/spending';
 
 async function seed(db: any) {
   await addTransactions(
@@ -78,13 +79,16 @@ describe('querySpendingTool', () => {
 describe('readTools', () => {
   it('exports the read tools (transactions + spending + investments)', () => {
     expect(readTools.map((t) => t.spec.name).sort()).toEqual([
+      'cash_flow',
       'get_allocation_breakdown',
       'get_holdings_breakdown',
       'get_portfolio_trend',
       'investment_summary',
+      'list_accounts',
       'list_investment_transactions',
       'list_transactions',
       'net_worth',
+      'net_worth_history',
       'query_investment_returns',
       'query_reserve',
       'query_spending',

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { DEFAULT_AGENT_MODEL } from '@/lib/agent/defaultModel';
 import { getStoredApiKey, setStoredApiKey } from '@/lib/apiKey';
 import {
   applyThemePreference,
@@ -22,11 +23,6 @@ const AGENT_PROVIDERS: { value: AgentProvider; label: string }[] = [
   { value: 'anthropic', label: 'Anthropic' },
   { value: 'openai', label: 'OpenAI' },
 ];
-
-const AGENT_MODEL_PLACEHOLDER: Record<AgentProvider, string> = {
-  anthropic: 'claude-sonnet-5',
-  openai: 'gpt-5.6',
-};
 
 const AGENT_PROVIDER_KEY = 'wealthwise:agent-provider';
 const AGENT_MODEL_KEY = 'wealthwise:agent-model';
@@ -272,7 +268,7 @@ export default function SettingsButton() {
                     type="text"
                     value={agentModel}
                     onChange={(e) => setAgentModel(e.target.value)}
-                    placeholder={AGENT_MODEL_PLACEHOLDER[agentProvider]}
+                    placeholder={DEFAULT_AGENT_MODEL[agentProvider]}
                     className="origin-input w-full font-mono text-small"
                   />
                 </div>
