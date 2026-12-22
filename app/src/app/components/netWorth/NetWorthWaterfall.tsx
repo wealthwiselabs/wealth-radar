@@ -88,7 +88,7 @@ export default function NetWorthWaterfall({ rows }: { rows: RegisterRow[] }) {
       <p className="text-xsmall text-[var(--color-text-base-subdued)] mb-[var(--space-4)]">
         Current values only — this section ignores the selected time range.
       </p>
-      <div className="flex items-end gap-[var(--space-2)]" style={{ height: 200 }}>
+      <div className="flex items-end gap-[var(--space-2)] overflow-x-auto" style={{ height: 200 }}>
         {steps.map((s) => {
           const top = Math.max(s.runningAfter, s.runningAfter - s.delta);
           const bottom = Math.min(s.runningAfter, s.runningAfter - s.delta);
@@ -103,7 +103,7 @@ export default function NetWorthWaterfall({ rows }: { rows: RegisterRow[] }) {
                   background: color(s.kind), borderRadius: 4,
                 }}
               />
-              <span className="text-xsmall text-[var(--color-text-base-subdued)] mt-[var(--space-1)] text-center">
+              <span className="text-xsmall text-[var(--color-text-base-subdued)] mt-[var(--space-1)] text-center whitespace-nowrap">
                 {s.label}
               </span>
               <span className="text-xsmall text-[var(--color-text-base-default)] tabular-nums">

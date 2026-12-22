@@ -161,7 +161,7 @@ function Row({ row, onChanged, providerConfigured }: {
   }
 
   return (
-    <div className="flex items-baseline justify-between gap-[var(--space-3)] py-[var(--space-2)]">
+    <div className="flex max-sm:flex-wrap items-baseline justify-between gap-x-[var(--space-3)] gap-y-[var(--space-1)] py-[var(--space-2)]">
       <div>
         <p className="text-small text-[var(--color-text-base-default)]">{row.name}</p>
         <p
@@ -175,7 +175,7 @@ function Row({ row, onChanged, providerConfigured }: {
         </p>
         {error && <p className="text-xsmall text-[var(--color-text-critical)]">{error}</p>}
       </div>
-      <div className="flex items-center gap-[var(--space-2)]">
+      <div className="flex max-sm:flex-wrap max-sm:ml-auto items-center justify-end gap-[var(--space-2)]">
         {/* An unvalued item is an em dash, never $0. The difference is the point.
             Signed, not formatCurrency: depository balances are stored signed
             (sync.ts), so an overdrawn checking account is a real negative that

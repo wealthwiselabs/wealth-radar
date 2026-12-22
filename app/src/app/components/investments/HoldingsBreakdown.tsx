@@ -278,8 +278,8 @@ export default function HoldingsBreakdown({ from, to, refreshKey = 0 }: { from: 
     <div className="origin-card-elevated p-[var(--space-4)]">
       <div className="flex items-center justify-between mb-[var(--space-4)] flex-wrap gap-[var(--space-3)]">
         <h2 className="heading-xsmall text-[var(--color-text-base-default)]">Holdings by account</h2>
-        <div className="flex items-center gap-[var(--space-2)] flex-wrap">
-          <select aria-label="Account" className="origin-select" value={account} onChange={(e) => setAccount(e.target.value)}>
+        <div className="flex items-center gap-[var(--space-2)] flex-wrap min-w-0">
+          <select aria-label="Account" className="origin-select max-w-full" value={account} onChange={(e) => setAccount(e.target.value)}>
             {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         </div>
