@@ -1,4 +1,5 @@
 import type Anthropic from '@anthropic-ai/sdk';
+import { CLAUDE_TASK } from '@/lib/claudeTask';
 
 /**
  * Shared statement-extraction prompt + call. Used by the batch CLI
@@ -12,7 +13,7 @@ For a 401k statement, take contributions from the "Contribution Summary" (employ
 /** Run Claude extraction over statement text; returns the raw parsed JSON value. */
 export async function extractStatement(client: Anthropic, text: string): Promise<unknown> {
   const msg = await client.messages.create({
-    model: 'claude-sonnet-4-6', max_tokens: 4096,
+    ...CLAUDE_TASK,
     system: [{ type: 'text', text: EXTRACT_SYSTEM }],
     messages: [{ role: 'user', content: text.slice(0, 100_000) }],
   });

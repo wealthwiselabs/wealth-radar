@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { ParsedHolding } from '@/lib/investments/snapshots';
+import { CLAUDE_TASK } from '@/lib/claudeTask';
 
 export interface ParseResult {
   holdings: ParsedHolding[];
@@ -95,8 +96,7 @@ export async function parseHoldingsPaste(
     const client: AnthropicLike = opts.client ?? (new Anthropic({ apiKey }) as unknown as AnthropicLike);
 
     const msg = await client.messages.create({
-      model: 'claude-sonnet-4-6',
-      max_tokens: 4096,
+      ...CLAUDE_TASK,
       system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
       messages: [{ role: 'user', content: `Extract the holdings from this text:\n\n${text}` }],
     });

@@ -102,7 +102,8 @@ TDD: write the failing test, watch it fail, then implement. Unit tests live in
 
 ## AI classification
 
-`src/lib/classify.ts` uses `claude-sonnet-4-6`. The key comes from the UI (Settings →
+One-shot Claude calls (`src/lib/classify.ts`, `api/classify`, rule suggestions,
+investment parsing) share the model and limits in `src/lib/claudeTask.ts`. The key comes from the UI (Settings →
 `x-anthropic-api-key` header, stored in `localStorage`) or `ANTHROPIC_API_KEY` in
 `.env.local`; the UI key wins when both are set.
 

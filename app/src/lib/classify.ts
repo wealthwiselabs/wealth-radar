@@ -3,6 +3,7 @@ import { getDb } from '@/db/client';
 import { readTaxonomy, readRules } from '@/lib/storage';
 import { resolveRule } from '@/lib/categoryRules';
 import { formatTaxonomyForPrompt, formatRulesForPrompt } from '@/lib/classifyPrompt';
+import { CLAUDE_TASK } from '@/lib/claudeTask';
 
 type Db = ReturnType<typeof getDb>;
 export interface ClassifyInput {
@@ -69,7 +70,7 @@ Return ONLY a JSON array. The plaidCategoryHint is advisory only — never outpu
   // (pre-seeded above) rather than throwing and blocking ingest.
   try {
     const msg = await client.messages.create({
-      model: 'claude-sonnet-4-6', max_tokens: 4096,
+      ...CLAUDE_TASK,
       system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
       messages: [{ role: 'user', content: user }],
     });

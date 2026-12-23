@@ -3,6 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { and, eq, inArray } from 'drizzle-orm';
 import { getDb, schema } from '@/db/client';
 import { ASSET_TYPES, REGIONS, CAPS, STYLES, SECTORS, KINDS } from '@/lib/investments/tagVocab';
+import { CLAUDE_TASK } from '@/lib/claudeTask';
 
 // Re-export the shared vocabulary so existing importers (and tests) keep working.
 export { ASSET_TYPES, REGIONS, CAPS, STYLES, SECTORS, KINDS };
@@ -138,13 +139,12 @@ Return ONLY a JSON array of {"id": string, "assetType": string, "region": string
 // dozens of securities; small batches each return well under the per-call timeout.
 export const CLASSIFY_CHUNK_SIZE = 12;
 
-/** One claude-sonnet-4-6 call over a single batch of securities. Throws on failure. */
+/** One Claude call over a single batch of securities. Throws on failure. */
 async function claudeClassifyBatch(securities: SecurityToClassify[], apiKey: string): Promise<SecurityTag[]> {
   const client = new Anthropic({ apiKey, timeout: 60_000, maxRetries: 2 });
   const user = `Classify each security:\n\n${JSON.stringify(securities)}`;
   const msg = await client.messages.create({
-    model: 'claude-sonnet-4-6',
-    max_tokens: 4096,
+    ...CLAUDE_TASK,
     system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
     messages: [{ role: 'user', content: user }],
   });
@@ -170,7 +170,7 @@ export async function classifyInChunks(
   return out;
 }
 
-/** Default classifier: batched claude-sonnet-4-6 calls in chunks. Throws on any failure. */
+/** Default classifier: batched Claude calls in chunks. Throws on any failure. */
 function claudeClassify(securities: SecurityToClassify[], apiKey: string): Promise<SecurityTag[]> {
   return classifyInChunks(securities, (batch) => claudeClassifyBatch(batch, apiKey));
 }

@@ -4,6 +4,7 @@ import { readTaxonomy, readRules } from '@/lib/storage';
 import { resolveRule } from '@/lib/categoryRules';
 import { formatTaxonomyForPrompt, formatRulesForPrompt } from '@/lib/classifyPrompt';
 import { verifyMaskInText } from '@/lib/accountMask';
+import { CLAUDE_TASK } from '@/lib/claudeTask';
 import type { ClassifyRequest, ClassifyResponse } from '@/types';
 
 export async function POST(request: NextRequest) {
@@ -100,8 +101,7 @@ IMPORTANT: Return ONLY the JSON object, no markdown code blocks or other text.`;
     // Cache the system prompt (taxonomy + preferences) — identical across PDFs in a batch,
     // so calls 2..N in a folder import pay ~10% on the cached portion.
     const message = await client.messages.create({
-      model: 'claude-sonnet-4-6',
-      max_tokens: 8192,
+      ...CLAUDE_TASK,
       system: [
         {
           type: 'text',

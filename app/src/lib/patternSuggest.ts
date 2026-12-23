@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { normalizePattern, isValidPattern } from '@/lib/categoryRules';
+import { CLAUDE_TASK } from '@/lib/claudeTask';
 
 /** Payment processors that prefix the real merchant name. */
 const PROCESSOR_PREFIX = /^(aplpay|tst\*|sq \*|paypal \*|dd \*)\s*/i;
@@ -38,7 +39,7 @@ export async function suggestPattern(
   try {
     const client = new Anthropic({ apiKey });
     const msg = await client.messages.create({
-      model: 'claude-sonnet-4-6', max_tokens: 64,
+      ...CLAUDE_TASK,
       system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
       messages: [{ role: 'user', content: description }],
     });
